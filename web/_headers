@@ -1,0 +1,19 @@
+# Security headers for every page. Netlify serves this file from the publish folder (web/).
+# These are the only headers definitions for the site; netlify.toml deliberately has none.
+#
+# script-src 'self' + jsDelivr only: no inline scripts and no other outside scripts can run
+#   (this is also what stops injected badges/widgets). Never add 'unsafe-inline' or 'unsafe-eval'.
+# jsDelivr serves the Supabase sign-in library (app/cloud.js). The connect-src host is the
+#   Supabase project; if you change SUPABASE_URL in Netlify, change it here too
+#   (the build fails with a message if they don't match).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://fwpvlnhnlxsckjnmdpde.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Config must never be cached long, so a key rotation takes effect immediately
+/config.js
+  Cache-Control: no-cache

@@ -112,7 +112,7 @@ select taken_at::date, score, length, difficulty from exam_attempts where user_i
 
 - RLS is enabled on every table. Policies only allow `auth.uid() = user_id`, so the anon key alone can't read anyone's data.
 - PKCE auth flow; sessions are stored by supabase-js in browser storage.
-- `netlify.toml` sets CSP (scripts only from self and jsDelivr; network only to `*.supabase.co`), HSTS, frame-ancestors none, nosniff, and a strict referrer policy.
+- `web/_headers` sets the security headers for every page: a strict CSP (scripts only from this site and jsDelivr for the Supabase library, no inline scripts; network only to the project's own Supabase host), HSTS, frame-ancestors none, nosniff, a strict referrer policy and a locked-down Permissions-Policy. `netlify.toml` intentionally sets no headers, so there's one place to edit. All app JavaScript lives in `web/app/*.js`; never add inline `<script>` blocks or `onclick=` handlers, because the CSP blocks them. If you move to a different Supabase project, update the `connect-src` host in `web/_headers` (the build stops with a message if it doesn't match `SUPABASE_URL`).
 - `'unsafe-inline'` is needed for scripts because the app ships its engine inline. Moving it into `app/*.js` later would let you drop that.
 
 ## Optional tips link (Ko-fi)
