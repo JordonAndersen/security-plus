@@ -212,4 +212,6 @@ Match the SY0-701 domain weights when you add questions: D1 12%, D2 22%, D3 18%,
 
 ## Disclaimer
 
-This is an independent study aid. It isn't affiliated with or endorsed by CompTIA, and the questions are original practice material, not real exam content.
+Security+ Practice Lab is an independent study aid. It is not affiliated with, sponsored by, or endorsed by CompTIA, Inc. CompTIA and Security+ are trademarks of CompTIA, Inc. All questions are original practice material, not actual exam content.
+
+The same disclaimer appears in the footer of every page of the app, including the sign-in page. Its text lives in one place: `window.DISCLAIMER` near the top of `web/index.html`.

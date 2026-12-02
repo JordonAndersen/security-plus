@@ -330,6 +330,7 @@ window.CLOUD = (() => {
       item("progress", "Progress") + item("settings", "Settings") +
       (isAdmin() ? item("admin", "Admin console") : "") +
       (user ? item("syncnow", "Sync now") : "") +
+      (window.SUPPORT_URL ? `<a role="menuitem" class="am-link" href="${window.SUPPORT_URL}" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee</a>` : "") +
       `<div class="am-sep"></div>` +
       (user ? item("signout", "Sign out") : configured ? item("signin-menu", "Sign in") + item("signup-page", "Create an account") : "");
     document.body.appendChild(m);
@@ -342,7 +343,7 @@ window.CLOUD = (() => {
   document.addEventListener("keydown", e => {
     const m = $("#acct-menu"); if (!m) return;
     if (e.key === "Escape") { closeMenu(); const b = $(".acct-btn"); if (b) b.focus(); }
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const bs = [...m.querySelectorAll("button")], i = bs.indexOf(document.activeElement); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const bs = [...m.querySelectorAll("button, a")], i = bs.indexOf(document.activeElement); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus(); }
   });
   window.addEventListener("resize", closeMenu);
 
@@ -397,7 +398,8 @@ window.CLOUD = (() => {
       <section class="auth-card" role="form" aria-label="Account">${forms[authView] || forms.signin}
         <div class="merr" id="acct-msg"></div>
         ${allowGuest ? `<hr><button class="linkbtn" data-acct="guest">Continue without an account →</button><p class="muted" style="margin:4px 0 0">Progress is saved in this browser only. You can create an account later.</p>` : ""}
-      </section></div>`;
+      </section></div>
+      <footer class="site-foot" role="contentinfo">${window.siteFooter ? window.siteFooter() : ""}</footer>`;
     if (authNotice) msg(authNotice.text, authNotice.ok);
     const first = pg.querySelector("input"); if (first) first.focus();
   }

@@ -595,6 +595,7 @@ mark{background:var(--warn-bg);color:var(--warn-ink);border-radius:3px}
 .am-who b{color:var(--ink);font-size:14px;font-weight:600}
 .am-who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .am-sync{font-size:12px;color:var(--subtle)}
+.acct-menu .am-link{display:flex;align-items:center;height:36px;padding:0 10px;border-radius:var(--r-sm);color:var(--ink);font:500 14px var(--font);text-decoration:none}.acct-menu .am-link:hover,.acct-menu .am-link:focus-visible{background:var(--chip);outline:0}
 .am-sep{height:1px;background:var(--line);margin:4px 2px}
 .goal-ring{position:relative;width:36px;height:36px;border:0;background:none;padding:2px;border-radius:50%;cursor:pointer;display:grid;place-items:center;flex:0 0 36px}
 .goal-ring:hover{background:var(--chip)}
@@ -755,8 +756,52 @@ mark{background:var(--warn-bg);color:var(--warn-ink);border-radius:3px}
 @media (max-width:700px){.ldl > div{grid-template-columns:1fr;gap:2px}.lsum{font-size:16px}}
 /* Hide an element injected from outside the app (not part of this codebase) */
 .nl-wrap{display:none!important}
+iframe#nl-badge-frame{display:none!important;visibility:hidden!important}
+
+/* --- Crash course (spec 6.6) --- */
+.cc-body{overflow-wrap:break-word}
+.cc-body p{margin:0 0 14px}
+.cc-body h3{margin:28px 0 10px}
+.cc-body h3:first-child{margin-top:0}
+.cc-body li{line-height:1.6}
+.cc-body code{font-family:var(--mono);font-size:.9em;background:var(--chip);padding:1px 6px;border-radius:var(--r-sm)}
+.cc-body pre{max-width:100%;overflow-x:auto}
+table.cc th{font-size:14px;font-weight:600}
+.cc-standing{margin:0 0 16px;padding:4px 0 4px 16px;border-left:3px solid var(--accent)}
+.cc-standing b:not(:first-child){background:var(--accent-soft);color:var(--accent-soft-ink);padding:0 4px;border-radius:4px}
+.cc-report{margin:20px 0 4px}
+.cc-weeks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 16px}
+.cc-week{display:flex;flex-direction:column;padding:16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--panel)}
+.cc-wk{font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.cc-week h4{margin:4px 0 8px;font-size:16px;line-height:1.4;font-weight:600}
+.cc-wtext{flex:1;font-size:15px;line-height:1.6}
+.cc-week .ccbtns{margin:14px 0 0}
+.cc-body ul.cc-daily{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:8px 0 16px}
+.cc-daily li{margin:0;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md);display:flex;flex-direction:column;gap:2px}
+.cc-qty{font:600 20px/1.3 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.cc-daily li span{font-size:14px;color:var(--muted)}
+.cc-body p.cc-footnote{margin:24px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
+main .cc-body + .actions{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.ccdone{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+@media (max-width:820px){.cc-weeks{grid-template-columns:1fr}}
+@media (max-width:480px){.cc-body ul.cc-daily{grid-template-columns:1fr}}
+
+/* --- Site footer: disclaimer on every page --- */
+.site-foot{max-width:1050px;margin:0 auto;padding:20px 40px 32px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.6;color:var(--muted)}
+.site-foot p{margin:0 0 6px}
+.site-foot a,.support-link{color:var(--accent);font-weight:500;text-decoration:none}
+.site-foot a:hover,.support-link:hover{text-decoration:underline}
+.auth-mode #site-foot{display:none}
+#auth-page .site-foot{max-width:1040px;margin-top:8px}
+@media (max-width:820px){.site-foot{padding:16px 16px 20px}}
 </style>
 <script>
+// Site footer shown on every page (also inside the sign-in page, see app/cloud.js).
+// SUPPORT_URL: the Ko-fi page for optional tips. Leave "" to hide every "Buy me a coffee" link.
+window.SUPPORT_URL = "";
+window.DISCLAIMER = "Security+ Practice Lab is an independent study aid. It is not affiliated with, sponsored by, or endorsed by CompTIA, Inc. CompTIA and Security+ are trademarks of CompTIA, Inc. All questions are original practice material, not actual exam content.";
+window.supportLink = (label) => window.SUPPORT_URL ? `<a class="support-link" href="${window.SUPPORT_URL}" target="_blank" rel="noopener noreferrer">${label || "☕ Buy me a coffee"}</a>` : "";
+window.siteFooter = () => `<p>${window.DISCLAIMER}</p>${window.SUPPORT_URL ? `<p class="sf-support">Free to use. If it helped you, ${window.supportLink()} — totally optional.</p>` : ""}`;
 // Question registry. Each file in /questions calls PBQ.add([...]).
 window.PBQ = {
   bank: [], mc: [],
@@ -860,6 +905,8 @@ window.OBJECTIVES = OBJECTIVES;
   <nav id="nav"></nav>
   <main id="main"></main>
 </div>
+<footer class="site-foot" id="site-foot" role="contentinfo"></footer>
+<script>document.getElementById("site-foot").innerHTML = siteFooter();</script>
 <script>
 const DOMAINS = {1:"1.0 General Security Concepts",2:"2.0 Threats, Vulnerabilities & Mitigations",3:"3.0 Security Architecture",4:"4.0 Security Operations",5:"5.0 Program Management & Oversight"};
 const Q = [...PBQ.bank].sort((a,b)=>a.domain-b.domain);
@@ -1467,7 +1514,8 @@ const EX = (() => {
     $("#main").innerHTML = `
       <h2>Exam results</h2>
       <div class="card"><p class="big" style="color:${pass?"var(--ok)":"var(--bad)"}">${sc} <span style="font-size:18px">${pass?"— estimated PASS":"— estimated below passing"}</span></p>
-        <p class="muted">${pctS(pct)} of points earned · passing estimate is ${PASS} · time used ${fmt(secs)} of ${fmt(X.limit)}. ${weakest?`Focus next on <b>${esc(DOMAINS[weakest])}</b>.`:""}</p></div>
+        <p class="muted">${pctS(pct)} of points earned · passing estimate is ${PASS} · time used ${fmt(secs)} of ${fmt(X.limit)}. ${weakest?`Focus next on <b>${esc(DOMAINS[weakest])}</b>.`:""}</p>
+        ${pass && window.SUPPORT_URL ? `<p class="muted" style="margin:8px 0 0">Nice work. This app is free — if it's helping, ${supportLink()}.</p>` : ""}</div>
       <div class="card"><h3>Score by domain</h3><div class="doms">${domRows}</div></div>
       <div class="actions"><button class="btn primary" data-ex="start">Take another exam</button><button class="btn" data-ex="home">Exam history</button><label class="muted" style="margin-left:auto"><input type="checkbox" id="onlywrong"> Show only questions I missed</label></div>
       <div class="card" id="reviewcard"><h3>Full review</h3>${review}</div>`;
@@ -1759,7 +1807,37 @@ const CC = (() => {
         <label class="ccdone"><input type="checkbox" id="ccdone" ${done[s.id]?"checked":""}> I've reviewed this</label>
         <button class="btn primary" data-cc-step="1" ${i===S.length-1?"disabled":""}>Next →</button>
       </div>`;
+    if(s.id==="retake") layoutRetake($("#main .cc-body"));
     window.scrollTo(0,0);
+  }
+  // Spec §6.6 [markup]: lay out the retake plan's existing content (crash/content.js is unchanged).
+  // Each step is skipped if the content doesn't have the expected shape, leaving the original layout.
+  function layoutRetake(body){
+    if(!body) return;
+    const kids=[...body.children], txt=el=>el.textContent.trim();
+    const stand=kids.find(el=>el.tagName==="P" && /^Where you stand/i.test(txt(el))); if(stand) stand.classList.add("cc-standing");
+    const rep=kids.find(el=>el.tagName==="P" && /^Use your score report/i.test(txt(el))); if(rep) rep.classList.add("cc-report");
+    const tbl=body.querySelector("table.cc");
+    const rows=tbl ? [...tbl.querySelectorAll("tr")].filter(r=>r.querySelector("th") && r.querySelector("td")) : [];
+    if(rows.length){
+      const wrap=document.createElement("div"); wrap.className="cc-weeks";
+      rows.forEach(r=>{
+        const head=txt(r.querySelector("th")), m=head.match(/^(Week\s*\d+)\s*[—–-]\s*(.+)$/i), td=r.querySelector("td"), btns=td.querySelector(".ccbtns");
+        const item=document.createElement("article"); item.className="cc-week";
+        item.innerHTML=`${m?`<div class="cc-wk">${esc(m[1])}</div>`:""}<h4>${esc(m?m[2]:head)}</h4>`;
+        const body2=document.createElement("div"); body2.className="cc-wtext";
+        [...td.childNodes].forEach(n=>{ if(n!==btns) body2.appendChild(n); });
+        item.appendChild(body2); if(btns) item.appendChild(btns);   // same buttons, same data-cc handlers
+        wrap.appendChild(item);
+      });
+      tbl.replaceWith(wrap);
+    }
+    const dh=[...body.querySelectorAll("h3")].find(h=>/^Daily minimum/i.test(txt(h))), ul=dh && dh.nextElementSibling;
+    if(ul && ul.tagName==="UL"){
+      const parts=[...ul.children].map(li=>txt(li).match(/^(\d+(?:\s+minutes?)?)\s+(?:of\s+)?(.+)$/i));
+      if(parts.every(Boolean)){ ul.classList.add("cc-daily"); [...ul.children].forEach((li,k)=>{ li.innerHTML=`<b class="cc-qty">${esc(parts[k][1])}</b><span>${esc(parts[k][2])}</span>`; }); }
+    }
+    const last=body.lastElementChild; if(last && last.tagName==="P" && last.classList.contains("muted")) last.classList.add("cc-footnote");
   }
   function go(id){ cur=id; store.set("cc-cur",cur); home(); }
   const JUMP = {

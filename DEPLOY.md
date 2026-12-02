@@ -114,3 +114,7 @@ select taken_at::date, score, length, difficulty from exam_attempts where user_i
 - PKCE auth flow; sessions are stored by supabase-js in browser storage.
 - `netlify.toml` sets CSP (scripts only from self and jsDelivr; network only to `*.supabase.co`), HSTS, frame-ancestors none, nosniff, and a strict referrer policy.
 - `'unsafe-inline'` is needed for scripts because the app ships its engine inline. Moving it into `app/*.js` later would let you drop that.
+
+## Optional tips link (Ko-fi)
+
+The app is free. To show a "☕ Buy me a coffee" link (footer, account menu, and passing practice-exam results), set `window.SUPPORT_URL` near the top of `web/index.html` to your Ko-fi page, e.g. `https://ko-fi.com/yourname`. Leave it as `""` to hide every link. Tips are handled entirely on Ko-fi's site; the app never sees payment details.
