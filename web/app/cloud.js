@@ -9,7 +9,8 @@ window.CLOUD = (() => {
   const META = P + "__meta", LOGQ = P + "__logq", CQ = P + "__custom";
   // Keys synced to the cloud (everything a user would expect to follow them between devices)
   const KEYS = ["pbq-status","pbq-level","mcq-stats","mcq-prefs","exam-history","exam-len","exam-level",
-                "ref-known","ref-prefs","cc-done","cc-cur","exam-date","daily-log","daily-goal","learn-done"];
+                "ref-known","ref-prefs","cc-done","cc-cur","exam-date","daily-log","daily-goal","learn-done",
+                "study-cards","study-prefs","study-day","study-notes","study-cal","study-boost"];
   const $ = s => document.querySelector(s);
   const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -40,6 +41,19 @@ window.CLOUD = (() => {
     await flushLogs();
     setStatus("synced");
   }
+  // Keys merged entry by entry instead of "newest whole value wins", so studying on two devices
+  // between syncs can't wipe out either one's progress. score(entry) picks the winner per entry.
+  const byEntry = score => (a, b) => {
+    const out = Object.assign({}, a || {});
+    for (const [k, v] of Object.entries(b || {})) if (!(k in out) || score(v) > score(out[k])) out[k] = v;
+    return out;
+  };
+  const MERGE = {
+    "study-cards": byEntry(c => (c && c.lr || "") + String((c && c.r) || 0).padStart(5, "0")),   // later review wins
+    "study-notes": byEntry(n => (n && n.at) || ""),
+    "study-boost": byEntry(b => (b && b.at) || ""),
+    "study-cal":   byEntry(d => (d && d.n) || 0)                                              // fuller day wins
+  };
   // Pull remote state; newer remote values overwrite local ones. Returns true if anything changed.
   async function pull() {
     if (!user || !sb) return false;
@@ -51,6 +65,12 @@ window.CLOUD = (() => {
       if (!KEYS.includes(r.key)) continue;
       remoteKeys.add(r.key);
       const rt = Date.parse(r.updated_at), lt = m[r.key] || 0;
+      if (MERGE[r.key]) {
+        const local = jget(P + r.key, null), merged = MERGE[r.key](local, r.value), next = JSON.stringify(merged);
+        if (JSON.stringify(local) !== next) { localStorage.setItem(P + r.key, next); changedAny = true; }
+        if (JSON.stringify(r.value) !== next) { dirty.add(r.key); m[r.key] = Date.now(); } else m[r.key] = Math.max(rt, lt);
+        continue;
+      }
       if (rt > lt) {
         const cur = localStorage.getItem(P + r.key), next = JSON.stringify(r.value);
         if (cur !== next) { localStorage.setItem(P + r.key, next); changedAny = true; }
@@ -63,7 +83,7 @@ window.CLOUD = (() => {
     if (dirty.size) schedulePush(300); else setStatus("synced");
     return changedAny;
   }
-  const examRunning = () => window.EX && EX.inProgress && EX.inProgress();
+  const examRunning = () => (window.EX && EX.inProgress && EX.inProgress()) || (window.STUDY && STUDY.inProgress && STUDY.inProgress());
   // Modules read storage at start-up, so apply remote changes with one controlled reload.
   function applyRemote(soft) {
     if (soft || examRunning()) { toast("Newer progress is available from another device.", "Reload now", () => location.reload()); return; }
@@ -267,6 +287,7 @@ window.CLOUD = (() => {
       await sb.from("user_state").delete().eq("user_id", user.id);
       await sb.from("question_attempts").delete().eq("user_id", user.id);
       await sb.from("exam_attempts").delete().eq("user_id", user.id);
+      await sb.from("study_reviews").delete().eq("user_id", user.id);
     }
     Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k));
     location.reload();
@@ -481,7 +502,7 @@ window.CLOUD = (() => {
 
   const api = { changed, log, exam, init, configured: () => configured, user: () => user, isAdmin, profile: () => profile, questions: Q, toast,
     isGuest, showAuth, signOut, renderAcct, saveProfile, changePassword: newPassword, exportData, importData, resetAll, syncNow, activity, daysLeft,
-    statusLabel: () => STATUS[status], lastError: () => lastErr, _status: () => status };
+    statusLabel: () => STATUS[status], lastError: () => lastErr, client: () => (user ? sb : null), _status: () => status };
   setTimeout(init, 0);
   return api;
 })();

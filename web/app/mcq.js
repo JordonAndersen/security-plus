@@ -180,8 +180,8 @@ const MC = (() => {
     if(S.mode==="exam"){ if(k==="f") return click("[data-mc=flag]"); if(k==="arrowright") return click("[data-mc=next]"); if(k==="arrowleft") return click("[data-mc=prev]"); }
   });
   // Lets the practice exam record results into the same per-question stats
-  function rec(q, ok, counted=true){ DAILY.bump(counted?1:0); const t=stats[q.id]||{s:0,c:0,l:0}; t.s++; if(ok)t.c++; t.l=ok?1:0; stats[q.id]=t; saveStats();
-    window.CLOUD&&CLOUD.log({question_id:q.id, kind:"mc", domain:q.domain, level:lvl(q), correct:ok, score:ok?1:0, source:"exam"}); }
+  function rec(q, ok, counted=true, source="exam"){ DAILY.bump(counted?1:0); const t=stats[q.id]||{s:0,c:0,l:0}; t.s++; if(ok)t.c++; t.l=ok?1:0; stats[q.id]=t; saveStats();
+    window.CLOUD&&CLOUD.log({question_id:q.id, kind:"mc", domain:q.domain, level:lvl(q), correct:ok, score:ok?1:0, source}); }
   function preset(o){ Object.assign(prefs, {obj:""}, o); store.set("mcq-prefs", prefs); }
   return { home, rec, same, correctSet, preset, review, missed:()=>BANK.filter(q=>stats[q.id]&&stats[q.id].l===0).length };
 })();

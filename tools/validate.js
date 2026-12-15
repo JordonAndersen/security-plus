@@ -125,10 +125,10 @@ for (const q of mc) {
 }
 // ---- Meta: objective tags and per-option explanations ----
 const OBJ = ["1.1","1.2","1.3","1.4","2.1","2.2","2.3","2.4","2.5","3.1","3.2","3.3","3.4","4.1","4.2","4.3","4.4","4.5","4.6","4.7","4.8","4.9","5.1","5.2","5.3","5.4","5.5","5.6"];
-const metaDir = path.join(__dirname, "..", "web", "meta"), objMap = {}, whyMap = {};
+const metaDir = path.join(__dirname, "..", "web", "meta"), objMap = {}, whyMap = {}, varMap = {};
 if (fs.existsSync(metaDir)) for (const f of fs.readdirSync(metaDir).filter(f => f.endsWith(".js")).sort()) {
   if (!index.includes(`meta/${f}`)) errors.push(`[${f}] not referenced by a <script src> tag in index.html`);
-  try { vm.runInNewContext(fs.readFileSync(path.join(metaDir, f), "utf8"), { PBQ: { addObjectives: m => Object.assign(objMap, m), addWhy: m => Object.assign(whyMap, m) } }, { filename: f }); }
+  try { vm.runInNewContext(fs.readFileSync(path.join(metaDir, f), "utf8"), { PBQ: { addObjectives: m => Object.assign(objMap, m), addWhy: m => Object.assign(whyMap, m), addVariants: m => Object.assign(varMap, m) } }, { filename: f }); }
   catch (e) { errors.push(`[${f}] failed to load: ${e.message}`); }
 }
 const allQ = new Map([...bank, ...mc].map(q => [q.id, q]));
@@ -201,6 +201,41 @@ const seenP = new Set();
 for (const x of ports) {
   if (!x.p || !x.pr || !x.s || !x.d || !x.sec) errors.push(`[port ${x.p || "?"}] needs p, pr, s, d and sec`);
   if (seenP.has(x.p)) errors.push(`[port ${x.p}] duplicate`); seenP.add(x.p);
+}
+// ---- Reworded versions (meta/variants.js) ----
+let nVar = 0;
+for (const [id, list] of Object.entries(varMap)) {
+  const q = mc.find(x => x.id === id);
+  if (!q) { errors.push(`[meta/variants] unknown multiple-choice id "${id}"`); continue; }
+  if (!Array.isArray(list) || !list.length) { errors.push(`[meta/variants ${id}] needs a list of versions`); continue; }
+  list.forEach((v, i) => {
+    nVar++;
+    const tag = `[meta/variants ${id} #${i + 1}]`;
+    if (!v || typeof v.q !== "string" || v.q.trim().length < 15) errors.push(`${tag} needs a question stem "q"`);
+    if (v.q && v.q.trim() === q.q.trim()) errors.push(`${tag} is identical to the original`);
+    if (v.o !== undefined) {
+      if (!Array.isArray(v.o) || v.o.length < 2) errors.push(`${tag} "o" must list the options`);
+      if (v.a === undefined || v.e === undefined) errors.push(`${tag} a version with its own options also needs "a" and "e"`);
+      const ok = Array.isArray(v.a) ? v.a.every(k => k >= 0 && k < v.o.length) : v.a >= 0 && v.a < (v.o || []).length;
+      if (!ok) errors.push(`${tag} answer index out of range`);
+      if ((v.o || []).some(o => /all of the above|none of the above/i.test(o))) errors.push(`${tag} options are shuffled, so don't use "all/none of the above"`);
+    } else if (v.a !== undefined || v.e !== undefined) errors.push(`${tag} only give "a"/"e" together with new options "o"`);
+    if (/\(choose (two|three)\.\)/i.test(v.q || "") !== /\(choose (two|three)\.\)/i.test(q.q)) errors.push(`${tag} "(Choose N.)" must match the original`);
+  });
+}
+if (nVar) console.log(`Versions: ${nVar} reworded versions for ${Object.keys(varMap).length} questions`);
+// ---- Study mode: look-alike pairs must name real acronyms ----
+const contrastFile = path.join(__dirname, "..", "web", "study", "contrasts.js");
+if (fs.existsSync(contrastFile)) {
+  if (!index.includes("study/contrasts.js")) errors.push("[study/contrasts.js] not referenced by a <script src> tag in index.html");
+  const ctx = { window: {} };
+  try { vm.runInNewContext(fs.readFileSync(contrastFile, "utf8"), ctx, { filename: "contrasts.js" }); }
+  catch (e) { errors.push(`[study/contrasts.js] failed to load: ${e.message}`); }
+  for (const p of ctx.window.STUDY_CONTRASTS || []) {
+    if (!Array.isArray(p) || p.length !== 3 || !p[2]) { errors.push(`[study pair ${JSON.stringify(p)}] needs [acronymA, acronymB, difference]`); continue; }
+    for (const a of p.slice(0, 2)) if (!seenA.has(a)) errors.push(`[study pair ${p[0]}/${p[1]}] "${a}" is not in the acronym list`);
+  }
+  console.log(`Study: ${(ctx.window.STUDY_CONTRASTS || []).length} look-alike pairs`);
 }
 // ---- Crash course ----
 const cdir = path.join(__dirname, "..", "web", "crash");

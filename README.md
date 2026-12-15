@@ -157,6 +157,25 @@ What makes a question "hard" here:
 - **Distractors that sound like security but aren't current best practice**, such as 30-day password rotation, SSID hiding, or lowering the lockout threshold to stop spraying.
 - **Multi-step reasoning**, such as tracing firewall rules, ALE with control cost, DMARC alignment, or reading CVSS vectors.
 
+## Study tab (spaced repetition)
+
+A daily session that decides what to review for you. It's self-contained: `app/study.js` (screens), `app/study-engine.js` (planner, scheduling, queue, answer checking, tuning), `app/study.css`, `study/contrasts.js` (look-alike acronym pairs), `meta/variants.js` (reworded questions) and `vendor/ts-fsrs.min.js` (the FSRS scheduler, MIT). For now the tab is shown only to admins (and always when the app runs without Supabase).
+
+- **Cards:** every acronym (`acr:`), port (`port:`), multiple-choice question (`mc:`), each row of a grid PBQ (`pbqrow:<id>:<row>`, a "micro-PBQ"), and each ordering or select-all PBQ (`pbq:`). Acronym and port cards alternate direction and are typed, with small typos allowed. Terminal and diagram PBQs stay whole on their tab.
+- **Concepts:** multiple-choice questions in the same objective whose correct answer is the same short term (for example two CASB questions in 3.2) share one schedule (`kc:<objective>:<answer>`). Each review shows the next question of the concept and its next reworded version. Answers that are numbers or longer than four words never group. Every MC and PBQ card is also linked to the acronym cards named in its correct answer.
+- **Error tags change what comes back** (`followUps()` in the engine, stored in `study-boost`): *Mixed it up* brings back the look-alike acronym and the acronyms in the answer you picked and the right one; *Misread the question* brings two more BEST/FIRST/NOT-style questions from the same objective; *Didn't know it* brings the linked acronym cards (or the next row of that PBQ); an untagged miss brings the linked acronyms; *Overthought it* rates the miss Hard instead of Again; a confident miss comes back the next day. Follow-ups go in after due cards, at most 12 per session, confident misses first.
+- **Full PBQs are scheduled too** (`pbqfull:`): the first check of any PBQ on the Performance-based tab updates its schedule (score and time decide the rating), and the **10-minute PBQ** button opens the one that's due from your weakest domain.
+- **Answer first, then confidence** (Sure / Unsure / Guess). Explanations appear only after you commit. A correct guess or unsure answer still comes back soon; a wrong "Sure" answer is flagged. A mis-click can be fixed on the answer screen, and **Undo** takes back the last answer.
+- **Your own words:** after a miss (or on a BEST/FIRST question) you can write a short note. It's shown the next time that card comes up (`study-notes`).
+- **Reworded versions:** questions listed in `meta/variants.js` rotate through their versions on each review. A version can be just a new stem `{ q }` (it keeps the options, answer and explanation) or a full `{ q, o, a, e }`. `node tools/validate.js` checks them.
+- **The exam date drives the plan** (`plan()` in `study-engine.js`): retention target, new cards per day, and a cap so nothing is scheduled after the day before the exam. No new material in the last 6 days; the day before is a light review.
+- **New material** is shared out by quota: about 28% acronyms, 7% ports, 15% PBQ steps, the rest multiple choice by exam domain weight. Questions you missed in other modes come first.
+- **Confidence over time and prediction check:** the home screen shows, per day, how often Sure/Unsure/Guess answers were right (`study-cal`) and how the scheduler's predicted recall compares with what happened.
+- **Tune my schedule:** fits the starting-memory parameters (FSRS w0–w3) to your own history: each first rating is paired with the next review a day or more later. Each rating needs at least 8 examples; the rest keep the defaults. This is the pre-training step of the official FSRS optimizer; fitting all 21 parameters needs the official (WebAssembly) optimizer and thousands of reviews.
+- **Storage:** `study-cards`, `study-prefs`, `study-day`, `study-notes`, `study-cal` and `study-boost` sync through `user_state`. Cards, notes and follow-ups merge entry by entry (the later review wins), so studying on two devices between syncs doesn't overwrite either. Each answer is also appended to the `study_reviews` table (`supabase/migrations/0006_study_reviews.sql`) with confidence, error tag, predicted recall, version and timing. Multiple-choice answers still count toward the Multiple choice tab's stats and the Progress page.
+
+Engine tests: `node --test tests/study/*.test.js`.
+
 ## Acronyms & ports tab
 
 Reference data lives in `ref/`:

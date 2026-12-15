@@ -1,0 +1,89 @@
+/* Study: spaced-repetition sessions (app/study.js). Uses the app's colour variables from index.html. */
+.st-phase .st-big{font-size:22px;margin:4px 0 6px}
+.st-phase .st-big b{font-size:28px}
+.st-date[hidden]{display:none}
+.st-date{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.st-date input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}
+.st-note{margin:6px 0 10px}
+.st-facts{display:flex;gap:6px;flex-wrap:wrap}
+.st-nums{display:flex;gap:28px;flex-wrap:wrap;margin:2px 0 8px}
+.st-nums div{display:flex;flex-direction:column}
+.st-nums b{font-size:28px;line-height:1.1}
+.st-nums span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.st-budget{display:flex;white-space:nowrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.st-budget select{font:inherit;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}
+.st-doms{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.st-dom{display:grid;grid-template-columns:minmax(0,1fr) 160px 48px;gap:10px;align-items:center;font-size:14px}
+.st-dom .bar{height:8px;width:100%}
+.st-dom .stat{text-align:right;font-weight:600;min-width:0;color:var(--ink)}
+.st-err{color:var(--bad)}
+.st-how ul{margin:10px 0 0;padding-left:20px;line-height:1.55}
+.st-how summary{cursor:pointer}
+.st-card{max-width:760px}
+.st-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.st-count{font-weight:700;margin-right:6px}
+.chip.st-new{background:var(--warn-bg);color:var(--warn-ink);font-weight:600}
+.chip.st-pair{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.st-prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:18px}
+.st-prog i{display:block;height:100%;background:var(--accent)}
+.st-q{font-size:18px;line-height:1.5;margin:6px 0 14px}
+.st-q mark{background:var(--warn-bg);color:var(--warn-ink);padding:0 3px;border-radius:3px}
+.st-acr{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;font-size:1.15em;background:var(--chip);padding:1px 8px;border-radius:6px}
+.st-desc{font-size:16px;line-height:1.55;border-left:4px solid var(--line);padding:4px 0 4px 12px;margin:0 0 14px}
+.st-in{width:100%;max-width:520px;font:inherit;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+.st-in:focus{outline:2px solid var(--focus);outline-offset:1px}
+.st-opts{margin-bottom:6px}
+.st-why{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.st-conf{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.st-conf kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:4px;color:var(--muted)}
+.st-conf .btn:disabled{opacity:.45;cursor:not-allowed}
+.st-verdict{font-weight:700;font-size:17px;padding:10px 14px;border-radius:8px;margin-bottom:10px}
+.st-verdict.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.st-verdict.bad{background:var(--bad-bg);color:var(--bad-ink)}
+.st-hyper{border:2px solid var(--bad);border-radius:8px;padding:10px 14px;margin-bottom:12px}
+.st-ans{font-size:18px;margin:4px 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.st-you{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.st-tip{background:var(--chip);border-radius:8px;padding:8px 12px}
+.st-explain{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px;margin-top:12px;line-height:1.55}
+.st-contrast{margin-top:12px;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.st-contrast ul{margin:6px 0 0;padding-left:20px;line-height:1.5}
+.st-tags{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.st-tag{border:1px solid var(--line);cursor:pointer;font:inherit;font-size:13px;padding:4px 10px}
+.st-tag.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.st-cal{border-collapse:collapse;font-size:14px;margin-bottom:8px}
+.st-cal th,.st-cal td{text-align:left;padding:4px 16px 4px 0}
+@media (max-width:820px){.st-dom{grid-template-columns:minmax(0,1fr) 90px 42px}.st-q{font-size:17px}}
+/* Session extras: undo/pause, PBQ cards, notes, confidence fix, tuning */
+.st-topr{margin-left:auto;display:flex;gap:14px}
+.st-chg{font-size:13px;margin-left:8px}
+.st-scn{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 10px;background:var(--panel)}
+.st-scn summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
+.st-scnb{margin-top:6px;line-height:1.55}
+.st-scnb p{margin:6px 0}
+.st-log{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;background:var(--chip);border-radius:6px;padding:10px;overflow:auto;white-space:pre-wrap;max-height:260px}
+.st-task{font-weight:600;margin:8px 0}
+.st-row{border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:var(--panel);margin-bottom:6px}
+.st-rowl{font-size:17px;line-height:1.45;margin-bottom:10px}
+.st-rowc{display:flex;gap:12px;flex-wrap:wrap}
+.st-cell{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:200px;flex:1}
+.st-cell select,.st-cell input{font:inherit;font-size:15px;color:var(--ink);padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.st-cell b{font-size:15px;color:var(--ink)}
+div.st-cell{padding:8px 10px;border-radius:7px}
+div.st-cell.ok{background:var(--ok-bg)}div.st-cell.bad{background:var(--bad-bg)}
+.st-order{list-style:none;padding:0;margin:0 0 6px;display:flex;flex-direction:column;gap:8px;counter-reset:ord}
+.st-order li{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--panel);counter-increment:ord}
+.st-order li::before{content:counter(ord);font-weight:700;color:var(--muted);min-width:18px}
+.st-order li.ok{background:var(--ok-bg);border-color:var(--ok)}.st-order li.bad{background:var(--bad-bg);border-color:var(--bad)}
+.st-order .txt{flex:1}
+.st-order .mv{display:flex;gap:4px}
+.st-notebox{display:flex;flex-direction:column;gap:6px;margin-top:16px;font-size:14px}
+.st-notebox textarea{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);resize:vertical}
+.st-reconf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.st-tune{margin-top:8px;padding:10px 14px;border-radius:8px;background:var(--chip);line-height:1.5}
+.st-tune ul{margin:6px 0;padding-left:20px}
+/* Keep the small Study tables as tables on phones (the app's global mobile rule stacks table cells). */
+@media (max-width:820px){
+  table.st-cal{display:table;width:100%;font-size:13px}
+  table.st-cal tr{display:table-row}
+  table.st-cal th,table.st-cal td{display:table-cell;padding:4px 8px 4px 0}
+}

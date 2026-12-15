@@ -190,7 +190,8 @@ function grade(){
 }
 function check(){
   const q=Q[cur]; const {right,total}=grade(); const pass=right===total;
-  if(!window.__pbqCounted){ window.__pbqCounted=true; DAILY.bump(1); }
+  if(!window.__pbqCounted){ window.__pbqCounted=true; DAILY.bump(1);
+    if(window.STUDY && STUDY.pbqDone) STUDY.pbqDone(q, total?right/total:0, Math.floor((Date.now()-timerStart)/1000)); }   // schedules the full PBQ (app/study.js)
   status[q.id]=pass?"pass":"fail"; store.set("pbq-status",status); renderNav();
   window.CLOUD&&CLOUD.log({question_id:q.id, kind:"pbq", domain:q.domain, level:lvl(q), correct:pass, score:total?+(right/total).toFixed(3):0, source:"pbq"});
   const secs=Math.floor((Date.now()-timerStart)/1000);
@@ -224,7 +225,7 @@ function openStudySheet(){
   const admin = window.CLOUD && CLOUD.isAdmin && CLOUD.isAdmin();
   const item=(t,label,sub)=>`<button role="menuitem" data-tab="${t}" class="${TAB===t?"on":""}"><b>${label}</b><span>${sub}</span></button>`;
   const el=document.createElement("div"); el.id="bsheet"; el.className="bsheet-bg";
-  el.innerHTML=`<div class="bsheet" role="menu" aria-label="Study">${item("learn","Learn","One page per exam objective, with your weak spots")}${item("crash","Crash course","High-yield summaries and exam strategy")}${item("ref","Acronyms & ports","Reference, flashcards and acronym quiz")}${item("mine","My questions","Write and share your own questions")}${admin?item("admin","Admin console","Review queue, users and roles"):""}</div>`;
+  el.innerHTML=`<div class="bsheet" role="menu" aria-label="Study">${window.STUDY&&STUDY.visible()?item("study","Daily study","Spaced review planned around your exam date"):""}${item("learn","Learn","One page per exam objective, with your weak spots")}${item("crash","Crash course","High-yield summaries and exam strategy")}${item("ref","Acronyms & ports","Reference, flashcards and acronym quiz")}${item("mine","My questions","Write and share your own questions")}${admin?item("admin","Admin console","Review queue, users and roles"):""}</div>`;
   document.body.appendChild(el); document.querySelector("[data-bmore]").setAttribute("aria-expanded","true");
   const f=el.querySelector("button"); if(f) f.focus();
 }
@@ -236,7 +237,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape" && $("#bsheet")) cl
 function setTab(t){
   TAB=t; clearInterval(timerId); document.body.dataset.page=t;
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
-  document.querySelectorAll(".bn").forEach(b=>b.classList.toggle("on", b.dataset.tab===t || (b.hasAttribute("data-bmore") && ["learn","ref","crash","mine","admin"].includes(t))));
+  document.querySelectorAll(".bn").forEach(b=>b.classList.toggle("on", b.dataset.tab===t || (b.hasAttribute("data-bmore") && ["study","learn","ref","crash","mine","admin"].includes(t))));
   closeStudySheet();
   document.querySelector(".wrap").classList.toggle("single",t!=="pbq"&&t!=="crash");
   window.TAB_NOW=t;
@@ -248,6 +249,7 @@ function setTab(t){
   else if(t==="mine"){ try{history.replaceState(null,"","#mine")}catch(e){} MINE.home(); }
   else if(t==="account"){ try{history.replaceState(null,"","#progress")}catch(e){} ACCOUNT.home(); }
   else if(t==="admin"){ try{history.replaceState(null,"","#admin")}catch(e){} ADMIN.home(); }
+  else if(window.TAB_HANDLERS && TAB_HANDLERS[t]){ TAB_HANDLERS[t](); }   // self-contained features (e.g. app/study.js)
   else { if(!Q.length){ $("#main").innerHTML='<div class="err">No questions loaded.</div>'; return; } go(cur); }
   window.scrollTo(0,0);
 }

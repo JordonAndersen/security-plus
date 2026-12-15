@@ -18,7 +18,8 @@ window.PBQ = {
   obj: {}, addObjectives(m){ Object.assign(this.obj, m); },  // meta: question id -> SY0-701 objective ("2.4")
   why: {}, addWhy(m){ Object.assign(this.why, m); },
   learn: {}, addLearn(list){ for (const x of list) this.learn[x.id] = x; },   // Learn pages, one per objective          // meta: MC id -> why each wrong option is wrong
-  apply(){ for (const q of [...this.bank, ...this.mc]) { if (this.obj[q.id] && !q.obj) q.obj = this.obj[q.id]; if (this.why[q.id] && !q.w) q.w = this.why[q.id]; } }
+  variants: {}, addVariants(m){ Object.assign(this.variants, m); },   // meta: MC id -> reworded versions (Study tab)
+  apply(){ for (const q of [...this.bank, ...this.mc]) { if (this.obj[q.id] && !q.obj) q.obj = this.obj[q.id]; if (this.why[q.id] && !q.w) q.w = this.why[q.id]; if (this.variants[q.id] && !q.variants) q.variants = this.variants[q.id]; } }
 };
 // SY0-701 exam objectives
 const OBJECTIVES = {

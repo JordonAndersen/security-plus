@@ -12,6 +12,7 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "  ✓ " : "  ✗ "
   await db.exec(fs.readFileSync(M + "0003_lock_trigger_functions.sql", "utf8"));
   await db.exec(fs.readFileSync(M + "0004_fix_validate_grant.sql", "utf8"));
   await db.exec(fs.readFileSync(M + "0005_question_objective.sql", "utf8"));
+  await db.exec(fs.readFileSync(M + "0006_study_reviews.sql", "utf8"));
   console.log("migrations applied");
   const mk = async (email, name) => (await db.query("insert into auth.users(email, raw_user_meta_data) values ($1, $2) returning id", [email, { display_name: name }])).rows[0].id;
   const A = await mk("jordon@example.com", "Jordon"), B = await mk("other@example.com", "Other");
@@ -75,6 +76,18 @@ const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? "  ✓ " : "  ✗ "
   ok(!(await as(B, "insert into custom_questions(kind,domain,data) values ('mc',4,$1)", [mo("4.7")])).error, "question with a valid objective in its domain is accepted");
   ok(!!(await as(B, "insert into custom_questions(kind,domain,data) values ('mc',4,$1)", [mo("2.4")])).error, "objective from another domain is rejected");
   ok(!!(await as(B, "insert into custom_questions(kind,domain,data) values ('mc',4,$1)", [mo("4.10")])).error, "made-up objective is rejected");
+  console.log("Study reviews");
+  const sr = "insert into study_reviews(user_id,card_id,kind,objective,domain,correct,confidence,rating,latency_ms,error_tag,hypercorrect) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)";
+  ok(!(await as(A, sr, [A, "mc:x1-001", "mc", "1.4", 1, false, "sure", 1, 8000, "mixup", true])).error, "user logs a study review");
+  ok(!!(await as(A, sr, [A, "acr:AES", "acronym", null, null, true, "certain", 3, 4000, null, false])).error, "invalid confidence rejected");
+  ok(!(await as(A, sr, [A, "pbqfull:ir", "pbqfull", "4.8", 4, true, null, 3, 90000, null, false])).error, "full PBQ review without confidence accepted");
+  ok(!!(await as(A, sr, [A, "x:1", "video", null, null, true, "sure", 3, 1000, null, false])).error, "unknown card kind rejected");
+  ok(!!(await as(A, sr, [A, "acr:AES", "acronym", null, null, true, "sure", 5, 4000, null, false])).error, "rating outside 1-4 rejected");
+  ok(!!(await as(B, sr, [A, "acr:AES", "acronym", null, null, true, "sure", 3, 4000, null, false])).error, "other user cannot write into it");
+  ok((await as(B, "select count(*)::int c from study_reviews")).rows[0].c === 0, "other user cannot read it");
+  ok((await as(A, "update study_reviews set correct=true returning id")).rows?.length !== 1, "review log cannot be edited (append-only)");
+  ok(!!(await as(null, "select * from study_reviews")).error || (await as(null, "select * from study_reviews")).rows.length === 0, "anonymous sees no reviews");
+  ok(!(await as(A, "delete from study_reviews where user_id=$1", [A])).error, "user can delete own reviews (reset)");
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error("FATAL", e.message); process.exit(1); });

@@ -97,6 +97,6 @@ document.addEventListener("click", e=>{ const r=e.target.closest("[data-ccreview
 
 // Initial route
 (() => { const h=(location.hash||"").slice(1); if(h==="mcq"||h==="exam"||h==="ref") return setTab(h);
-  if(h==="mine"||h==="admin"||h==="account"||h==="progress"){ window.__pendingTab=h==="progress"?"account":h; return setTab("pbq"); }   // opened by app/*-ui.js once they load
+  if(h==="mine"||h==="admin"||h==="account"||h==="progress"||h==="study"){ window.__pendingTab=h==="progress"?"account":h; return setTab("pbq"); }   // opened by app/*-ui.js once they load
   if(h==="learn"||h.startsWith("learn-")){ setTab("learn"); const k=h.slice(6); if(k) LEARN.open(k); return; }
   if(h==="crash"||h.startsWith("crash-")){ const id=h.slice(6); setTab("crash"); if(id && PBQ.crash.some(s=>s.id===id)) CC.go(id); return; } const hi=Q.findIndex(x=>x.id===h); if(hi>=0) cur=hi; setTab("pbq"); })();
