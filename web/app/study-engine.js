@@ -495,7 +495,90 @@
     return bins.filter(b => b.n).map(b => ({ range: `${Math.round(b.lo * 100)}–${Math.min(100, Math.round(b.hi * 100))}%`, n: b.n, predicted: b.pred / b.n, actual: b.hit / b.n }));
   }
 
-  return { DAY, DOMAIN_WEIGHT, RATING, DEFAULT_W, State: F.State, daysUntil, capDate, fmtDate, plan, scheduler, rate, ratePbq, pack, unpack, review,
+  // ---------------- sync merges (used by app/cloud.js) ----------------
+  // Undo leaves a marker so another device can't bring the undone review back:
+  //   restored card:  the earlier record plus u = the undone review's last_review time
+  //   brand-new card: a tombstone { x: 1, u }
+  // A marker beats exactly the review it undid (and anything older); a genuinely later review still wins.
+  const isTomb = c => !!(c && c.x);
+  function undoRecord(before, undone) {
+    const u = undone && undone.lr;
+    if (!u) return before || null;
+    return before ? Object.assign({}, before, { u }) : { x: 1, u };
+  }
+  // Is card record a the winner over b for the same id?
+  function cardWins(a, b) {
+    if (!b) return true;
+    if (!a) return false;
+    const la = a.lr || "", lb = b.lr || "";
+    // An undo marker counts at its undo time only against the review it undid or later ones
+    const ta = a.u && lb >= a.u ? a.u : la, tb = b.u && la >= b.u ? b.u : lb;
+    if (ta !== tb) return ta > tb;
+    const ua = a.u === ta && !!a.u, ub = b.u === tb && !!b.u;                    // a tie on the undone review: the marker wins
+    if (ua !== ub) return ua;
+    if ((a.r || 0) !== (b.r || 0)) return (a.r || 0) > (b.r || 0);
+    if ((a.u || "") !== (b.u || "")) return (a.u || "") > (b.u || "");           // same record: keep the undo marker
+    return false;                                                                // full tie: keep what's there
+  }
+  function mergeCards(a, b) {
+    const out = Object.assign({}, a || {});
+    for (const [k, v] of Object.entries(b || {})) if (!(k in out) || cardWins(v, out[k])) out[k] = v;
+    return out;
+  }
+  const liveCards = all => { const out = {}; for (const [k, v] of Object.entries(all || {})) if (!isTomb(v)) out[k] = v; return out; };
+  // Put the stored tombstones back next to a set of live cards before saving; drop ones older than 60 days.
+  function withTombstones(live, raw, now = new Date()) {
+    const out = Object.assign({}, live), cut = new Date(+now - 60 * DAY).toISOString();
+    for (const [k, v] of Object.entries(raw || {})) if (isTomb(v) && !(k in out) && v.u >= cut) out[k] = v;
+    return out;
+  }
+
+  // Confidence history ('study-cal'): one entry per day, with a per-device split (dv) so two devices
+  // studying on the same day add up instead of one replacing the other. Top-level fields are the totals.
+  const CAL_KEYS = ["s", "u", "g"];
+  const calEmpty = () => ({ n: 0, s: [0, 0], u: [0, 0], g: [0, 0], p: [0, 0, 0] });
+  const calClean = e => ({ n: (e && e.n) || 0, s: ((e && e.s) || [0, 0]).slice(0, 2), u: ((e && e.u) || [0, 0]).slice(0, 2),
+                           g: ((e && e.g) || [0, 0]).slice(0, 2), p: ((e && e.p) || [0, 0, 0]).slice(0, 3) });
+  function calSum(parts) {
+    const t = calEmpty();
+    for (const e of parts) {
+      t.n += e.n || 0;
+      for (const k of CAL_KEYS) { t[k][0] += (e[k] || [])[0] || 0; t[k][1] += (e[k] || [])[1] || 0; }
+      for (let i = 0; i < 3; i++) t.p[i] += (e.p || [])[i] || 0;
+    }
+    t.p[0] = +t.p[0].toFixed(4);
+    return t;
+  }
+  // Devices of one day entry; an entry from before the split counts as one unnamed device "_".
+  const calDevices = e => !e ? {} : e.dv ? e.dv : { _: calClean(e) };
+  function calDay(dv) { return Object.assign(calSum(Object.values(dv)), { dv }); }
+  function mergeCalDay(a, b) {
+    const da = calDevices(a), db = calDevices(b), dv = Object.assign({}, da);
+    for (const [id, e] of Object.entries(db)) if (!dv[id] || (e.n || 0) > (dv[id].n || 0)) dv[id] = e;   // same device: fuller copy wins
+    return calDay(dv);
+  }
+  function mergeCal(a, b) {
+    const out = {};
+    for (const d of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+      const x = (a || {})[d], y = (b || {})[d];
+      out[d] = x && y ? mergeCalDay(x, y) : (x || y);
+    }
+    const keys = Object.keys(out).sort(); while (keys.length > 60) delete out[keys.shift()];
+    return out;
+  }
+  // Add one answer to today's entry for this device.
+  function calAdd(entry, device, row) {
+    const dv = Object.assign({}, calDevices(entry)), e = calClean(dv[device]);
+    e.n++;
+    const k = { sure: "s", unsure: "u", guess: "g" }[row.confidence];
+    if (k) { e[k][0]++; if (row.correct) e[k][1]++; }
+    if (row.predicted) { e.p[0] = +(e.p[0] + row.predicted).toFixed(4); e.p[1]++; if (row.correct) e.p[2]++; }
+    dv[device] = e;
+    return calDay(dv);
+  }
+
+  return { DAY, DOMAIN_WEIGHT, RATING, DEFAULT_W, State: F.State, daysUntil,
+           isTomb, undoRecord, cardWins, mergeCards, liveCards, withTombstones, mergeCal, mergeCalDay, calAdd, capDate, fmtDate, plan, scheduler, rate, ratePbq, pack, unpack, review,
            retrievability, dueAt, buildItems, contrastIndex, newPriority, conceptKey, acronymIndex, acronymsIn, pickMember, followUps, interleave, buildQueue, dueBy, nextFullPbq, pickVersion,
            checkExpansion, checkAcronym, checkPort, checkService, checkRow, rowOptions, maskAcronym, baseAcr, direction,
            calibration, domainRecall, recallAt, tune, predictionCheck };

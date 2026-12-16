@@ -48,11 +48,14 @@ window.CLOUD = (() => {
     for (const [k, v] of Object.entries(b || {})) if (!(k in out) || score(v) > score(out[k])) out[k] = v;
     return out;
   };
+  // Cards and the confidence calendar use the study engine's merges (undo markers; per-device day counts).
+  // The engine loads after this file, so look it up when a merge runs.
+  const SE = () => window.STUDY_ENGINE;
   const MERGE = {
-    "study-cards": byEntry(c => (c && c.lr || "") + String((c && c.r) || 0).padStart(5, "0")),   // later review wins
+    "study-cards": (a, b) => SE() ? SE().mergeCards(a, b) : byEntry(c => (c && c.lr || "") + String((c && c.r) || 0).padStart(5, "0"))(a, b),
     "study-notes": byEntry(n => (n && n.at) || ""),
     "study-boost": byEntry(b => (b && b.at) || ""),
-    "study-cal":   byEntry(d => (d && d.n) || 0)                                              // fuller day wins
+    "study-cal":   (a, b) => SE() ? SE().mergeCal(a, b) : byEntry(d => (d && d.n) || 0)(a, b)
   };
   // Pull remote state; newer remote values overwrite local ones. Returns true if anything changed.
   async function pull() {

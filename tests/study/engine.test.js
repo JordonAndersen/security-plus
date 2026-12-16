@@ -313,3 +313,81 @@ test("follow-ups are capped per session, confident misses first", () => {
   const confidentId = Object.keys(boosts).find(k => boosts[k].why === "confident");
   assert.ok(q.queue.includes(confidentId));
 });
+
+// ---------------- sync merges ----------------
+test("undo on a brand-new card: a device that already synced the answer can't bring it back", () => {
+  const rec = E.review(undefined, E.RATING.good, at("2026-12-20T10:00:00Z"), E.plan(14));
+  const tomb = E.undoRecord(undefined, rec);
+  assert.ok(E.isTomb(tomb));
+  // Phone already pulled the answer; laptop undid it. Either merge order ends with the tombstone.
+  assert.ok(E.isTomb(E.mergeCards({ c: rec }, { c: tomb }).c));
+  assert.ok(E.isTomb(E.mergeCards({ c: tomb }, { c: rec }).c));
+  // The screens never see it.
+  assert.deepEqual(E.liveCards({ c: tomb, d: rec }), { d: rec });
+  // A genuinely later review (from either device) still wins over the tombstone.
+  const later = E.review(undefined, E.RATING.good, at("2026-12-20T11:00:00Z"), E.plan(14));
+  assert.equal(E.mergeCards({ c: tomb }, { c: later }).c, later);
+  assert.equal(E.mergeCards({ c: later }, { c: tomb }).c, later);
+  // An earlier review this device never saw is not wiped out by the tombstone.
+  const earlier = E.review(undefined, E.RATING.hard, at("2026-12-20T09:00:00Z"), E.plan(14));
+  assert.equal(E.mergeCards({ c: tomb }, { c: earlier }).c, earlier);
+});
+
+test("undo on a card you'd reviewed before: the earlier record wins over the undone review", () => {
+  const p = E.plan(14);
+  const before = E.review(undefined, E.RATING.good, at("2026-12-18T10:00:00Z"), p);
+  const undone = E.review(before, E.RATING.again, at("2026-12-20T10:00:00Z"), p);
+  const back = E.undoRecord(before, undone);
+  assert.equal(back.due, before.due); assert.equal(back.u, undone.lr);
+  assert.equal(E.mergeCards({ c: undone }, { c: back }).c, back);
+  assert.equal(E.mergeCards({ c: back }, { c: undone }).c, back);
+  // Meeting the same record without the marker keeps the marker.
+  assert.equal(E.mergeCards({ c: before }, { c: back }).c, back);
+  // A review made after the undo wins.
+  const next = E.review(back, E.RATING.good, at("2026-12-21T10:00:00Z"), p);
+  assert.equal(E.mergeCards({ c: back }, { c: next }).c, next);
+  assert.equal(next.u, undefined);
+});
+
+test("ordinary merges still pick the later review, and tombstones are kept then pruned", () => {
+  const p = E.plan(14);
+  const a = E.review(undefined, E.RATING.good, at("2026-12-18T10:00:00Z"), p);
+  const b = E.review(a, E.RATING.good, at("2026-12-19T10:00:00Z"), p);
+  assert.equal(E.mergeCards({ c: a }, { c: b }).c, b);
+  assert.equal(E.mergeCards({ c: b }, { c: a }).c, b);
+  assert.deepEqual(E.mergeCards({ x: a }, { y: b }), { x: a, y: b });
+  const tomb = { x: 1, u: "2026-12-01T00:00:00.000Z" }, old = { x: 1, u: "2026-09-01T00:00:00.000Z" };
+  const saved = E.withTombstones({ d: b }, { c: tomb, o: old, d: a }, at("2026-12-20T00:00:00Z"));
+  assert.deepEqual(saved, { d: b, c: tomb });
+});
+
+test("confidence history: two devices on the same day add up", () => {
+  const sure = { confidence: "sure", correct: true, predicted: 0.9 }, guess = { confidence: "guess", correct: false, predicted: 0.4 };
+  let lap, ph;
+  for (let i = 0; i < 5; i++) lap = E.calAdd(lap, "laptop", sure);
+  for (let i = 0; i < 3; i++) ph = E.calAdd(ph, "phone", guess);
+  const m1 = E.mergeCal({ "2026-12-20": lap }, { "2026-12-20": ph })["2026-12-20"];
+  const m2 = E.mergeCal({ "2026-12-20": ph }, { "2026-12-20": lap })["2026-12-20"];
+  assert.equal(m1.n, 8); assert.deepEqual(m1.s, [5, 5]); assert.deepEqual(m1.g, [3, 0]);
+  assert.deepEqual(m1.p, [5.7, 8, 5]);
+  assert.deepEqual(m1, m2);
+  // Merging again (a later sync) doesn't double count; a device's fuller copy replaces its older one.
+  const lap6 = E.calAdd(lap, "laptop", sure);
+  const m3 = E.mergeCal({ "2026-12-20": m1 }, { "2026-12-20": E.mergeCalDay(lap6, ph) })["2026-12-20"];
+  assert.equal(m3.n, 9);
+  assert.equal(E.mergeCal({ "2026-12-20": m3 }, { "2026-12-20": m3 })["2026-12-20"].n, 9);
+  // Days only one side has are kept, and history is capped at 60 days.
+  const many = {}; for (let i = 0; i < 70; i++) many[`2026-${String(9 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")}`] = lap;
+  assert.equal(Object.keys(E.mergeCal(many, {})).length, 60);
+});
+
+test("confidence history: entries saved before the device split still merge", () => {
+  const legacy = { n: 4, s: [2, 2], u: [1, 0], g: [1, 1], p: [2.4, 4, 3] };
+  const now = E.calAdd(legacy, "laptop", { confidence: "unsure", correct: true, predicted: 0.5 });
+  assert.equal(now.n, 5); assert.deepEqual(now.u, [2, 1]);
+  const fromPhone = E.calAdd(undefined, "phone", { confidence: "sure", correct: true });
+  const m = E.mergeCal({ d: now }, { d: fromPhone }).d;
+  assert.equal(m.n, 6); assert.deepEqual(m.s, [3, 3]);
+  // Two old-style entries for the same day fall back to "fuller day wins".
+  assert.equal(E.mergeCal({ d: legacy }, { d: { n: 2, s: [2, 1], u: [0, 0], g: [0, 0], p: [0, 0, 0] } }).d.n, 4);
+});

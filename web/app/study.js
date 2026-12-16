@@ -31,8 +31,10 @@ window.STUDY = (() => {
     BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
     CON = E.contrastIndex(window.STUDY_CONTRASTS || [], ITEMS);
   }
-  const cards = () => store.get("study-cards", {});
-  const saveCards = c => store.set("study-cards", c);
+  // Stored cards can include undo tombstones (see STUDY_ENGINE.undoRecord); screens only ever see live cards.
+  const rawCards = () => store.get("study-cards", {});
+  const cards = () => E.liveCards(rawCards());
+  const saveCards = c => store.set("study-cards", E.withTombstones(c, rawCards()));
   const prefs = () => Object.assign({ budget: 20 }, store.get("study-prefs", {}));
   const savePrefs = p => store.set("study-prefs", p);
   const notes = () => store.get("study-notes", {});
@@ -410,7 +412,7 @@ window.STUDY = (() => {
                   confidence: c.confidence, rating, latency_ms: Math.min(c.latency, 3600000), predicted: predicted == null ? null : +predicted.toFixed(4),
                   variant: c.variant || 0, error_tag: c.tag || null, hypercorrect: hyper, was_new: c.isNew, phase: p.phase,
                   stability: rec.s, due_at: rec.due, reviewed_at: now.toISOString() };
-    S.pending = { id: c.id, before, reAt, boostsBefore: beforeBoosts, effects: () => {
+    S.pending = { id: c.id, before, after: rec, reAt, boostsBefore: beforeBoosts, effects: () => {
       queueLog(row); remember(row); calendar(row);
       if (c.isNew) bumpNew();
       // Keep the rest of the app's stats in step (MC pools, Progress page, daily goal).
@@ -427,9 +429,11 @@ window.STUDY = (() => {
   function finalize() { if (S && S.pending) { const pnd = S.pending; S.pending = null; pnd.effects(); } }
   function undo() {
     if (!S || !S.pending) return;
-    const pnd = S.pending, all = cards();
-    if (pnd.before) all[pnd.id] = pnd.before; else delete all[pnd.id];
-    saveCards(all);
+    // Leave an undo marker, so a device that already synced this answer can't bring it back.
+    const pnd = S.pending, all = rawCards();
+    const back = E.undoRecord(pnd.before, pnd.after);
+    if (back) all[pnd.id] = back; else delete all[pnd.id];
+    store.set("study-cards", E.withTombstones(E.liveCards(all), all));
     store.set("study-boost", JSON.parse(pnd.boostsBefore || "{}"));
     if (pnd.reAt >= 0 && S.queue[pnd.reAt] === pnd.id) { S.queue.splice(pnd.reAt, 1); S.re[pnd.id]--; }
     S.results.pop(); S.pending = null; S.i--;
@@ -497,13 +501,16 @@ window.STUDY = (() => {
     if (hst.length > 20000) hst.splice(0, hst.length - 20000);
     jset(HIST, hst);
   }
+  // Each browser counts its own answers per day (a random id kept outside sync), so two devices
+  // studying on the same day add up when the calendar merges.
+  function deviceId() {
+    let id = localStorage.getItem("sp:__device");
+    if (!id) { id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem("sp:__device", id); } catch (e) {} }
+    return id;
+  }
   function calendar(row) {
-    const cal = store.get("study-cal", {}), d = today(), e = cal[d] || { n: 0, s: [0, 0], u: [0, 0], g: [0, 0], p: [0, 0, 0] };
-    e.n++;
-    const k = { sure: "s", unsure: "u", guess: "g" }[row.confidence];
-    if (k) { e[k][0]++; if (row.correct) e[k][1]++; }
-    if (row.predicted) { e.p[0] += row.predicted; e.p[1]++; if (row.correct) e.p[2]++; }
-    cal[d] = e;
+    const cal = store.get("study-cal", {}), d = today();
+    cal[d] = E.calAdd(cal[d], deviceId(), row);
     const keys = Object.keys(cal).sort(); while (keys.length > 60) delete cal[keys.shift()];
     store.set("study-cal", cal);
   }
