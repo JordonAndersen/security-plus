@@ -87,3 +87,8 @@ div.st-cell.ok{background:var(--ok-bg)}div.st-cell.bad{background:var(--bad-bg)}
   table.st-cal tr{display:table-row}
   table.st-cal th,table.st-cal td{display:table-cell;padding:4px 8px 4px 0}
 }
+/* Flag a bad card */
+.st-flag.on{color:var(--warn-ink);background:var(--warn-bg);border-radius:4px;padding:0 4px;font-weight:600}
+.st-flaglist{margin:6px 0 0;padding-left:20px;line-height:1.5}
+.st-flaglist li{margin-bottom:6px}
+.st-flaglist code{font-size:.85em}

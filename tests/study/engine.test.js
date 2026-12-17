@@ -156,7 +156,7 @@ test("every card type is built from the content", () => {
 
 test("new material mixes acronyms, ports, PBQ steps and every domain", () => {
   const q = E.buildQueue({ items: ITEMS, cards: {}, now: at("2026-12-17T09:00:00"), plan: E.plan(17), budgetSec: 3600, cap: null, hist: {}, contrasts: CONTRASTS }).queue;
-  const kinds = new Set(q.map(id => id.split(":")[0]));
+  const kinds = new Set(q.map(id => id.split(":")[0].replace(/^kc$/, "mc")));     // concept cards (kc:) are multiple choice too
   for (const k of ["acr", "port", "mc", "pbqrow"]) assert.ok(kinds.has(k), `queue has ${k}`);
   const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
   const doms = new Set(q.map(id => byId[id].domain).filter(Boolean));
@@ -390,4 +390,42 @@ test("confidence history: entries saved before the device split still merge", ()
   assert.equal(m.n, 6); assert.deepEqual(m.s, [3, 3]);
   // Two old-style entries for the same day fall back to "fuller day wins".
   assert.equal(E.mergeCal({ d: legacy }, { d: { n: 2, s: [2, 1], u: [0, 0], g: [0, 0], p: [0, 0, 0] } }).d.n, 4);
+});
+
+// ---------------- Sprint mix and flagged cards ----------------
+function mixOf(p) {
+  const big = Object.assign({}, p, { newCap: 400 });
+  const q = E.buildQueue({ items: ITEMS, cards: {}, now: at("2026-12-17T09:00:00"), plan: big, budgetSec: 1e7, cap: null, hist: {}, contrasts: CONTRASTS }).queue;
+  const byId = Object.fromEntries(ITEMS.map(i => [i.id, i])), n = { acr: 0, port: 0, pbq: 0, mc: 0 };
+  for (const id of q) { const k = byId[id].kind; n[k === "acronym" ? "acr" : k === "port" ? "port" : k === "mc" ? "mc" : "pbq"]++; }
+  for (const k in n) n[k] /= q.length;
+  return n;
+}
+test("Sprint leans new material toward acronyms and PBQ steps; other phases keep the usual mix", () => {
+  const s = mixOf(E.plan(17)), b = mixOf(E.plan(30));
+  assert.ok(Math.abs(s.acr - 0.35) < 0.03, `sprint acronyms ${s.acr}`);
+  assert.ok(Math.abs(s.pbq - 0.25) < 0.03, `sprint PBQ steps ${s.pbq}`);
+  assert.ok(Math.abs(b.acr - 0.28) < 0.03, `build acronyms ${b.acr}`);
+  assert.ok(Math.abs(b.pbq - 0.15) < 0.03, `build PBQ steps ${b.pbq}`);
+  assert.ok(s.mc > 0.3, "multiple choice still gets about a third");
+});
+test("the Sprint mix runs through Dec 27 for a Jan 3 exam, then new material stops", () => {
+  const p27 = E.plan(E.daysUntil("2027-01-03", at("2026-12-27T09:00:00"))), p28 = E.plan(E.daysUntil("2027-01-03", at("2026-12-28T09:00:00")));
+  assert.equal(p27.phase, "sprint"); assert.ok(p27.allowNew); assert.deepEqual(p27.newShare, E.SPRINT_SHARE);
+  assert.equal(p28.allowNew, false);
+  const q = E.buildQueue({ items: ITEMS, cards: {}, now: at("2026-12-28T09:00:00"), plan: p28, budgetSec: 3600, cap: null, hist: {}, contrasts: CONTRASTS });
+  assert.equal(q.newCount, 0);
+});
+test("flags: newest change wins on merge, unflags are kept as entries and pruned after 60 days", () => {
+  const t1 = at("2026-12-17T09:00:00"), t2 = at("2026-12-17T10:00:00");
+  const a = E.setFlag({}, "acr:CASB", true, t1, { k: "expand" });
+  assert.deepEqual([...E.flaggedIds(a)], ["acr:CASB"]);
+  const b = E.setFlag(a, "acr:CASB", false, t2);                        // unflagged later on another device
+  assert.equal(E.flaggedIds(E.mergeFlags(a, b, t2)).size, 0);
+  assert.equal(E.flaggedIds(E.mergeFlags(b, a, t2)).size, 0);           // order doesn't matter
+  const c = E.setFlag(b, "acr:CASB", true, at("2026-12-17T11:00:00"));  // flagged again, later still
+  assert.equal(E.flaggedIds(E.mergeFlags(b, c, t2)).size, 1);
+  assert.deepEqual(E.mergeFlags(b, {}, at("2027-03-01T00:00:00")), {});  // old unflag dropped
+  const old = E.setFlag({}, "port:22", true, at("2026-01-01T00:00:00"));
+  assert.equal(E.flaggedIds(E.mergeFlags(old, {}, at("2027-03-01T00:00:00"))).size, 1);   // a flag never expires
 });

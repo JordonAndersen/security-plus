@@ -10,6 +10,9 @@
   "use strict";
   const DAY = 86400000;
   const DOMAIN_WEIGHT = { 1: 0.12, 2: 0.22, 3: 0.18, 4: 0.28, 5: 0.20 };
+  // New-material mix in the Sprint phase (the last new material before the exam): more acronyms and PBQ steps,
+  // the weak spots on the Nov 14 attempt. Multiple choice drops from 50% to 35%. Ends with new material, 7 days out.
+  const SPRINT_SHARE = { acr: 0.35, port: 0.05, pbq: 0.25 };
   const RATING = { again: 1, hard: 2, good: 3, easy: 4 };
   const DEFAULT_W = F.default_w.slice();
 
@@ -50,7 +53,7 @@
     if (daysLeft <= 20) {
       const r = 0.90 + 0.03 * (20 - daysLeft) / 14;            // 0.90 at 20 days out → 0.93 at 6 days out
       return { phase: "sprint", label: "Sprint", retention: Math.round(r * 1000) / 1000, allowNew: daysLeft >= 7, newCap: 45, maxInterval: cap, cardLimit: null,
-               newUntil: daysLeft - 7,
+               newUntil: daysLeft - 7, newShare: SPRINT_SHARE,
                note: "First looks double as a diagnostic: answer Sure on what you know cold and it's pushed back, so time goes to what you don't." };
     }
     if (daysLeft <= 60)
@@ -209,6 +212,7 @@
   }
 
   // Share of new material per bucket. Multiple choice gets the rest, split by exam domain weight.
+  // A plan can bring its own mix (plan.newShare); otherwise NEW_SHARE applies.
   const NEW_SHARE = { acr: 0.28, port: 0.07, pbq: 0.15 };
   const EST_SEC = { acronym: { due: 15, new: 22 }, port: { due: 12, new: 18 }, mc: { due: 45, new: 60 },
                     pbqrow: { due: 40, new: 70 }, pbq: { due: 90, new: 120 } };
@@ -287,8 +291,9 @@
         (buckets[bucketOf(i)] = buckets[bucketOf(i)] || []).push({ it: i, w: newPriority(i, hist, contrasts) });
       }
       for (const b in buckets) buckets[b].sort((x, y) => y.w - x.w || (x.it.id < y.it.id ? -1 : 1));
-      const mcShare = 1 - NEW_SHARE.acr - NEW_SHARE.port - NEW_SHARE.pbq;
-      const share = Object.assign({}, NEW_SHARE);
+      const mix = p.newShare || NEW_SHARE;
+      const mcShare = Math.max(0, 1 - mix.acr - mix.port - mix.pbq);
+      const share = { acr: mix.acr, port: mix.port, pbq: mix.pbq };
       for (const d of [1, 2, 3, 4, 5]) share["d" + d] = mcShare * DOMAIN_WEIGHT[d];
       const taken = {};
       while (newCount < newCap && count() < limit) {
@@ -296,14 +301,16 @@
         for (const b in buckets) {
           while (buckets[b].length && picked.has(buckets[b][0].it.id)) buckets[b].shift();
           if (!buckets[b].length) continue;
+          if (!(share[b] > 0)) continue;
           const load = (taken[b] || 0) / share[b];
           if (!best || load < best.load) best = { b, load };
         }
         if (!best) break;
         const it = buckets[best.b].shift().it;
         if (sec + est(it, true) > budgetSec) break;
-        taken[best.b] = (taken[best.b] || 0) + 1;
-        add(withPartner(it));
+        const block = withPartner(it);
+        for (const x of block) if (!cards[x.id]) taken[bucketOf(x)] = (taken[bucketOf(x)] || 0) + 1;   // a new look-alike partner counts too
+        add(block);
       }
     }
     const queue = interleave(blocks).slice(0, limit === Infinity ? undefined : limit);
@@ -577,7 +584,26 @@
     return calDay(dv);
   }
 
-  return { DAY, DOMAIN_WEIGHT, RATING, DEFAULT_W, State: F.State, daysUntil,
+  // ---------------- flagged cards ('study-flags') ----------------
+  // { cardId: { at, q?, v?, k? } } while flagged; { off: 1, at } once unflagged. Keeping the unflag as an entry
+  // (not deleting it) lets it beat an older flag from another device. Flagged cards are held out of sessions.
+  const isFlagged = f => !!(f && !f.off);
+  function flaggedIds(flags) { return new Set(Object.entries(flags || {}).filter(([, f]) => isFlagged(f)).map(([k]) => k)); }
+  function setFlag(flags, id, on, now = new Date(), info = {}) {
+    const out = Object.assign({}, flags || {});
+    out[id] = on ? Object.assign({ at: now.toISOString() }, info) : { off: 1, at: now.toISOString() };
+    return out;
+  }
+  // Newest change wins per card; unflag entries older than 60 days are dropped.
+  function mergeFlags(a, b, now = new Date()) {
+    const out = Object.assign({}, a || {}), cut = new Date(+now - 60 * DAY).toISOString();
+    for (const [k, v] of Object.entries(b || {})) if (!(k in out) || ((v && v.at) || "") > ((out[k] && out[k].at) || "")) out[k] = v;
+    for (const [k, v] of Object.entries(out)) if (v && v.off && (v.at || "") < cut) delete out[k];
+    return out;
+  }
+
+  return { DAY, DOMAIN_WEIGHT, NEW_SHARE, SPRINT_SHARE, RATING, DEFAULT_W, State: F.State, daysUntil,
+           isFlagged, flaggedIds, setFlag, mergeFlags,
            isTomb, undoRecord, cardWins, mergeCards, liveCards, withTombstones, mergeCal, mergeCalDay, calAdd, capDate, fmtDate, plan, scheduler, rate, ratePbq, pack, unpack, review,
            retrievability, dueAt, buildItems, contrastIndex, newPriority, conceptKey, acronymIndex, acronymsIn, pickMember, followUps, interleave, buildQueue, dueBy, nextFullPbq, pickVersion,
            checkExpansion, checkAcronym, checkPort, checkService, checkRow, rowOptions, maskAcronym, baseAcr, direction,

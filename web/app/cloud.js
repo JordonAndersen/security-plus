@@ -10,7 +10,7 @@ window.CLOUD = (() => {
   // Keys synced to the cloud (everything a user would expect to follow them between devices)
   const KEYS = ["pbq-status","pbq-level","mcq-stats","mcq-prefs","exam-history","exam-len","exam-level",
                 "ref-known","ref-prefs","cc-done","cc-cur","exam-date","daily-log","daily-goal","learn-done",
-                "study-cards","study-prefs","study-day","study-notes","study-cal","study-boost"];
+                "study-cards","study-prefs","study-day","study-notes","study-cal","study-boost","study-flags"];
   const $ = s => document.querySelector(s);
   const h = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const jget = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -55,6 +55,7 @@ window.CLOUD = (() => {
     "study-cards": (a, b) => SE() ? SE().mergeCards(a, b) : byEntry(c => (c && c.lr || "") + String((c && c.r) || 0).padStart(5, "0"))(a, b),
     "study-notes": byEntry(n => (n && n.at) || ""),
     "study-boost": byEntry(b => (b && b.at) || ""),
+    "study-flags": (a, b) => SE() ? SE().mergeFlags(a, b) : byEntry(f => (f && f.at) || "")(a, b),
     "study-cal":   (a, b) => SE() ? SE().mergeCal(a, b) : byEntry(d => (d && d.n) || 0)(a, b)
   };
   // Pull remote state; newer remote values overwrite local ones. Returns true if anything changed.

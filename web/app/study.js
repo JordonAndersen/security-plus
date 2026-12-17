@@ -1,7 +1,7 @@
 // Study: daily spaced-repetition sessions (self-contained feature).
 // Engine: app/study-engine.js (+ vendor/ts-fsrs.min.js). Look-alike pairs: study/contrasts.js.
 // Reworded question versions: meta/variants.js.
-// Synced through app/cloud.js like other progress: study-cards, study-prefs, study-day, study-notes, study-cal
+// Synced through app/cloud.js like other progress: study-cards, study-prefs, study-day, study-notes, study-cal, study-boost, study-flags
 // (cards, notes and the calendar merge entry by entry, so two devices can't overwrite each other).
 // Every answer is also queued for the append-only study_reviews table.
 // Admin-only while it's being tried out (always visible when the app runs without Supabase).
@@ -40,6 +40,9 @@ window.STUDY = (() => {
   const notes = () => store.get("study-notes", {});
   // Follow-ups queued by error tags and confident misses: { cardId: { why, nb, at } }. Dropped once the card is answered, or after 7 days.
   const boosts = () => store.get("study-boost", {});
+  // Cards flagged as wrong or confusing (see STUDY_ENGINE.setFlag). Held out of sessions until unflagged.
+  const flags = () => store.get("study-flags", {});
+  const flagged = () => E.flaggedIds(flags());
   const examDate = () => (store.get("exam-date", "") || "").slice(0, 10) || null;
   const today = () => DAILY.today();
   // New cards introduced today (so a second session doesn't restart the new-material cap).
@@ -55,7 +58,8 @@ window.STUDY = (() => {
     load();
     const { p, cap } = context(now);
     const pp = Object.assign({}, p, { newCap: Math.max(0, p.newCap - newToday()) });
-    return E.buildQueue({ items: ITEMS, cards: cards(), now, plan: pp, budgetSec: prefs().budget * 60, cap, boosts: boosts(),
+    const fl = flagged();
+    return E.buildQueue({ items: fl.size ? ITEMS.filter(i => !fl.has(i.id)) : ITEMS, cards: cards(), now, plan: pp, budgetSec: prefs().budget * 60, cap, boosts: boosts(),
                           hist: { mc: store.get("mcq-stats", {}), pbq: store.get("pbq-status", {}) }, contrasts: CON, extraNew });
   }
 
@@ -86,6 +90,7 @@ window.STUDY = (() => {
     if (p.newUntil != null && p.newUntil >= 0) { const d = new Date(now); d.setDate(d.getDate() + p.newUntil); facts.push(`New material until ${E.fmtDate(d)}`); }
     if (cap) facts.push(`All reviews land by ${E.fmtDate(cap)}`);
     if (Array.isArray(pr.w)) facts.push("Tuned to your history");
+    if (p.newShare && p.allowNew) facts.push("Extra acronyms and PBQ steps in new material");
     const rec = E.domainRecall(ITEMS, c, now, p);
     const bars = [1, 2, 3, 4, 5].map(d => { const r = rec[d], v = r.recall;
       return `<div class="st-dom"><span class="nm">${h(DOMAINS[d])}<span class="muted"> · ${r.started}/${r.total} started</span></span>
@@ -129,6 +134,7 @@ window.STUDY = (() => {
         <div class="st-doms">${bars}</div>
         <p class="muted">${kinds}${pend ? ` · ${pend} review${pend === 1 ? "" : "s"} waiting to upload` : ""}${lastErr ? ` · <span class="st-err">Upload problem: ${h(lastErr)}</span>` : ""}</p>
       </div>
+      ${flagCard()}
       ${calHistory()}
       ${tuneCard()}
       <details class="card st-how"><summary><b>How this works</b></summary>
@@ -142,10 +148,69 @@ window.STUDY = (() => {
           <li><b>Your “What happened?” tags change what comes back.</b> <i>Mixed it up</i> brings back the look-alike and the acronyms you confused. <i>Misread the question</i> brings two more BEST/FIRST-style questions from that objective. <i>Didn't know it</i> brings the acronym behind the answer (or the next row of that PBQ). <i>Overthought it</i> counts as “hard” rather than “missed”. A confident miss comes back the next day.</li>
           <li><b>Reworded versions.</b> Some questions come back with a different stem, so you recall the idea, not the wording.</li>
           <li><b>Your own words.</b> After a miss you can write a one-line note; it's shown the next time that card comes up.</li>
-          <li><b>New material</b> is shared out by exam domain weight: about a quarter acronyms, some ports and PBQ steps, the rest multiple choice. Questions you missed in other modes come first.</li>
+          <li><b>New material</b> is shared out by exam domain weight: about a quarter acronyms, some ports and PBQ steps, the rest multiple choice. In the Sprint phase the mix leans harder on acronyms (about a third) and PBQ steps (a quarter) until new material stops 7 days out. Questions you missed in other modes come first.</li>
+          <li><b>Flag a bad card.</b> Tap ⚑ on any card that's wrong, unclear or broken. It's held out of your sessions and listed on this page, where you can copy the list or unflag it. Flagging on the question screen skips the card.</li>
         </ul>
       </details>`;
     window.scrollTo(0, 0);
+  }
+
+  // Short text for a card, for the flagged list and the copied report.
+  function cardLabel(it) {
+    if (it.kind === "acronym") return `${E.baseAcr(it.acr.a)}: ${it.acr.f}`;
+    if (it.kind === "port") return `${it.port.pr} ${it.port.p}: ${it.port.s}`;
+    if (it.kind === "pbqrow") return `PBQ “${it.q.title}”, row: ${it.q.rows[it.ri].l}`;
+    if (it.kind === "pbq") return `PBQ “${it.q.title}”`;
+    return it.q.q;
+  }
+  function flagRows() {
+    const f = flags();
+    return [...flagged()].map(id => ({ id, f: f[id], it: BY[id] })).sort((a, b) => (b.f.at || "").localeCompare(a.f.at || ""));
+  }
+  function flagCard() {
+    const rows = flagRows();
+    if (!rows.length) return "";
+    const li = rows.map(({ id, f, it }) => {
+      const q = it && it.kind === "mc" && f.q ? ((it.members || []).find(m => m.id === f.q) || it.q) : null;
+      const text = it ? (q ? q.q : cardLabel(it)) : "(card no longer exists)";
+      return `<li><span class="txt"><code>${h(id)}</code>${f.v ? ` <span class="chip">Reworded v${f.v}</span>` : ""} ${h(text)}
+        <span class="muted"> · ${h(E.fmtDate(new Date(f.at)))}</span></span> <button class="linkbtn" data-st="unflag" data-id="${h(id)}">Unflag</button></li>`;
+    }).join("");
+    return `<div class="card st-flags"><h3>Flagged cards (${rows.length})</h3>
+      <p class="muted" style="margin-top:-6px">Held out of your sessions until you unflag them. Copy the list to get them fixed.</p>
+      <ul class="st-flaglist">${li}</ul>
+      <div class="actions"><button class="btn sm" data-st="copyflags">Copy list</button><span class="muted" id="st-flagmsg" role="status"></span></div></div>`;
+  }
+  function flagReport() {
+    return flagRows().map(({ id, f, it }) => {
+      const q = it && it.kind === "mc" ? ((it.members || []).find(m => m.id === f.q) || it.q) : null;
+      return [`- ${id}${q && q.id ? ` (question ${q.id}${f.v ? `, reworded version ${f.v}` : ""})` : ""}`,
+              `  ${it ? (q ? q.q : cardLabel(it)) : "(card no longer exists)"}`, `  Flagged ${f.at}`].join("\n");
+    }).join("\n");
+  }
+  // One tap: flag (or unflag) the card on screen. On the question screen, flagging also skips the card.
+  function toggleFlag() {
+    const c = S && S.cur; if (!c) return;
+    const on = !flagged().has(c.id);
+    const info = c.it.kind === "mc" ? { q: (c.member || c.it.q).id, v: c.variant || 0 } : c.it.kind === "acronym" || c.it.kind === "port" ? { k: c.dir } : {};
+    store.set("study-flags", E.setFlag(flags(), c.id, on, new Date(), info));
+    if (on && c.phase === "ask") return skipCurrent();
+    keepNote(render);
+  }
+  // Take the current card (and any later re-shows of it) out of this session, without rating it.
+  function skipCurrent() {
+    const id = S.queue[S.i];
+    let removedBeforeReAt = 0;
+    const pnd = S.pending;
+    S.queue = S.queue.filter((x, k) => {
+      if (k < S.i || x !== id) return true;
+      if (pnd && pnd.reAt >= 0 && k < pnd.reAt) removedBeforeReAt++;
+      if (pnd && k === pnd.reAt) pnd.reAt = -1;
+      return false;
+    });
+    if (pnd && pnd.reAt >= 0) pnd.reAt -= removedBeforeReAt;
+    S.cur = null;
+    show();
   }
 
   // Confidence and prediction history, one row per study day (last 7 days with answers).
@@ -210,8 +275,12 @@ window.STUDY = (() => {
     if (pair) chips.push(`<span class="chip st-pair">Look-alike of the previous card</span>`);
     const pct = Math.round(S.i / S.queue.length * 100);
     return `<div class="st-top"><span class="st-count">${S.i + 1} / ${S.queue.length}</span>${chips.join("")}
-      <span class="st-topr">${S.pending ? `<button class="linkbtn" data-st="undo" title="Undo your last answer">↶ Undo</button>` : ""}<button class="linkbtn" data-st="home">Pause</button></span></div>
+      <span class="st-topr">${S.pending ? `<button class="linkbtn" data-st="undo" title="Undo your last answer">↶ Undo</button>` : ""}${flagBtn()}<button class="linkbtn" data-st="home">Pause</button></span></div>
       <div class="st-prog"><i style="width:${pct}%"></i></div>`;
+  }
+  function flagBtn() {
+    const on = flagged().has(S.cur.id);
+    return `<button class="linkbtn st-flag ${on ? "on" : ""}" data-st="flag" aria-pressed="${on}" title="${on ? "Unflag this card" : S.cur.phase === "ask" ? "Flag this card as wrong or unclear, and skip it" : "Flag this card as wrong or unclear"}">⚑ ${on ? "Flagged" : "Flag"}</button>`;
   }
   // The question, shared by the ask and feedback screens.
   function prompt() {
@@ -394,7 +463,7 @@ window.STUDY = (() => {
     all[c.id] = rec; saveCards(all);
     const hyper = !c.correct && c.confidence === "sure";
     let reAt = -1;
-    if (new Date(rec.due) - now <= 20 * 60000 && (S.re[c.id] || 0) < 2) {      // still learning: comes back this session
+    if (new Date(rec.due) - now <= 20 * 60000 && (S.re[c.id] || 0) < 2 && !flagged().has(c.id)) {      // still learning: comes back this session
       S.re[c.id] = (S.re[c.id] || 0) + 1;
       reAt = Math.min(S.i + 1 + 6, S.queue.length);
       S.queue.splice(reAt, 0, c.id);
@@ -578,6 +647,14 @@ window.STUDY = (() => {
     if (a === "home") return home();
     if (a === "next") return commit();
     if (a === "undo") return undo();
+    if (a === "flag") return toggleFlag();
+    if (a === "unflag") { store.set("study-flags", E.setFlag(flags(), b.dataset.id, false)); return home(); }
+    if (a === "copyflags") {
+      const m = $("#st-flagmsg"), txt = flagReport();
+      const ok = () => { if (m) m.textContent = "Copied."; }, fail = () => { if (m) m.textContent = "Couldn't copy. Select the list above instead."; };
+      try { navigator.clipboard.writeText(txt).then(ok, fail); } catch (e) { fail(); }
+      return;
+    }
     if (a === "typo") { const c = S.cur; c.correct = true; c.override = true; c.tag = "typo"; return keepNote(render); }
     if (a === "more") return start(10);
     if (a === "pbq") return pbq();
