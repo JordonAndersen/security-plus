@@ -1,6 +1,11 @@
 // SY0-701 exam objective for every question (MC and PBQ ids), e.g. "2.4" = Indicators of malicious activity.
 // Generated content; edit freely. Loaded after the question banks by index.html.
 PBQ.addObjectives({
+  // gap set (questions/gap-set.js)
+  "asset-disposal": "4.2", "asset-reconcile": "4.2",
+  "vuln-lifecycle": "4.3", "vuln-identify": "4.3", "vuln-validate": "4.3",
+  "monitoring-toolkit": "4.4", "log-correlation": "4.9", "actor-motives": "2.1",
+  "automation-cases": "4.7", "awareness-behavior": "5.6", "data-types": "3.3",
   "access-models": "4.6",
   "agreements": "5.3",
   "alert-tuning": "4.4",
